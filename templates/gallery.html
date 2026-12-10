@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ event.title }} — Luanna Paiva</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Playfair Display', 'serif'],
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .protected-photo {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-28 bg-[#FFF5F7] dark:bg-[#140B12] text-[#3B1222] dark:text-pink-100">
+  <script>
+    if ((localStorage.getItem('lp_theme') || 'light') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/85 dark:bg-[#1E101A]/90 border-b border-pink-200 dark:border-pink-900/50">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div>
+        <h1 class="font-serif text-lg sm:text-xl font-bold text-[#7A061C] dark:text-pink-100">{{ event.title }}</h1>
+        <p class="text-xs text-stone-600 dark:text-pink-200/75">
+          Expira em {{ remaining_days }} dia(s) • R$ {{ "%.2f"|format(event.price_per_photo) }} / foto
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="themeToggle" type="button" class="px-3 py-1.5 rounded-full text-xs font-semibold border border-pink-300 dark:border-pink-700">
+          🌙 / ☀️
+        </button>
+        <a href="/" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-pink-100 dark:bg-pink-950 text-[#7A061C] dark:text-pink-200">
+          ← Início
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <div class="rounded-2xl bg-pink-100/70 dark:bg-pink-950/40 border border-pink-200 dark:border-pink-800/50 px-4 py-3 text-xs text-[#7A061C] dark:text-pink-200">
+      🎀 As prévias exibem marca d'água de proteção. Selecione as fotos desejadas e envie o pedido para receber os ficheiros originais sem marca d'água.
+    </div>
+
+    {% if event.photos %}
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+        {% for photo in event.photos %}
+          <div
+            data-photo-id="{{ photo.id }}"
+            onclick="togglePhoto('{{ photo.id }}')"
+            class="photo-card group relative rounded-2xl overflow-hidden bg-white dark:bg-[#1E101A] border-2 border-pink-200 dark:border-pink-900/60 cursor-pointer shadow-sm transition"
+          >
+            <div class="relative aspect-[4/5] overflow-hidden protected-photo">
+              <img
+                src="{{ photo.preview_url }}"
+                alt="Prévia {{ photo.id }}"
+                draggable="false"
+                class="w-full h-full object-cover pointer-events-none select-none"
+              />
+              <!-- Camada transparente sobre a imagem -->
+              <div class="absolute inset-0 bg-transparent"></div>
+            </div>
+            <div class="p-2.5 flex items-center justify-between text-xs">
+              <span class="font-medium truncate">#{{ photo.id }}</span>
+              <span class="badge-select px-2.5 py-1 rounded-full font-semibold bg-pink-100 dark:bg-pink-950 text-[#7A061C] dark:text-pink-200">
+                Escolher
+              </span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-center text-sm text-stone-600 dark:text-pink-200/75 py-12">
+        Esta galeria ainda não possui fotos enviadas.
+      </p>
+    {% endif %}
+  </main>
+
+  <!-- Barra Inferior de Seleção -->
+  <div class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#1E101A]/95 border-t border-pink-200 dark:border-pink-900/60 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="text-xs sm:text-sm font-semibold">
+        Selecionadas: <span id="selectedCount" class="text-pink-600 dark:text-pink-400">0</span> foto(s) •
+        Total: <span id="selectedTotal" class="text-[#7A061C] dark:text-pink-200">R$ 0,00</span>
+      </div>
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <input
+          id="clientName"
+          type="text"
+          placeholder="Seu nome completo"
+          class="flex-1 sm:w-56 rounded-xl border border-pink-300 dark:border-pink-800 bg-pink-50/50 dark:bg-pink-950/40 px-3 py-2 text-xs sm:text-sm"
+        />
+        <button
+          type="button"
+          onclick="submitOrder()"
+          class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#7A061C] hover:bg-[#5E0415] text-white shrink-0"
+        >
+          Enviar Pedido
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const pricePerPhoto = {{ event.price_per_photo }};
+    const eventCode = "{{ event.code }}";
+    const eventTitle = "{{ event.title|e }}";
+    const whatsappNumber = "{{ whatsapp_number }}";
+    const selectedIds = new Set();
+
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('dragstart', (e) => e.preventDefault());
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('lp_theme', isDark ? 'dark' : 'light');
+    });
+
+    function togglePhoto(id) {
+      const card = document.querySelector(`[data-photo-id="${id}"]`);
+      const badge = card.querySelector('.badge-select');
+
+      if (selectedIds.has(id)) {
+        selectedIds.delete(id);
+        card.classList.remove('border-pink-600', 'ring-2', 'ring-pink-400');
+        badge.textContent = 'Escolher';
+        badge.classList.remove('bg-pink-600', 'text-white');
+      } else {
+        selectedIds.add(id);
+        card.classList.add('border-pink-600', 'ring-2', 'ring-pink-400');
+        badge.textContent = 'Selecionada ✓';
+        badge.classList.add('bg-pink-600', 'text-white');
+      }
+
+      const count = selectedIds.size;
+      const total = (count * pricePerPhoto).toFixed(2).replace('.', ',');
+      document.getElementById('selectedCount').textContent = count;
+      document.getElementById('selectedTotal').textContent = `R$ ${total}`;
+    }
+
+    async function submitOrder() {
+      const clientName = document.getElementById('clientName').value.trim();
+      const idsArray = Array.from(selectedIds);
+
+      if (!clientName) {
+        alert('Por favor, informe o seu nome.');
+        return;
+      }
+      if (idsArray.length === 0) {
+        alert('Selecione pelo menos uma foto.');
+        return;
+      }
+
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event_code: eventCode,
+          client_name: clientName,
+          photo_ids: idsArray
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Erro ao enviar pedido.');
+        return;
+      }
+
+      const msg = encodeURIComponent(
+        `Olá Luanna! Sou ${clientName}. Gostaria de encomendar ${idsArray.length} foto(s) da galeria "${eventTitle}" (${eventCode}).\n` +
+        `Códigos das fotos: ${idsArray.join(', ')}\n` +
+        `Total estimado: R$ ${data.order.total_amount.toFixed(2).replace('.', ',')}`
+      );
+      window.open(`https://wa.me/${whatsappNumber}?text=${msg}`, '_blank');
+      alert(`Pedido #${data.order.id} registado com sucesso!`);
+    }
+  </script>
+</body>
+</html>
